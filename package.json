@@ -1,0 +1,10 @@
+{
+  "name": "atlas-exoplanet-observatory",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ATLAS — Explore beyond the visible. Proyecto conceptual de portfolio de AAAIServices.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  }
+}

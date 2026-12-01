@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ATLAS — Explore beyond the visible</title>
+  <meta name="description" content="ATLAS es un observatorio interactivo de exoplanetas ficticios: un proyecto conceptual de portfolio de AAAIServices que combina diseño, desarrollo web, 3D y visualización de datos.">
+  <meta name="theme-color" content="#05070d">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/instrument-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/styles.css">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/three.module.min.js" } }
+  </script>
+  <script>
+    // Aplica la preferencia de movimiento antes del primer pintado para evitar saltos.
+    (function () {
+      var d = document.documentElement;
+      d.classList.add('js');
+      try {
+        var m = localStorage.getItem('atlas:motion');
+        if (m === 'reduced' || (m === null && matchMedia('(prefers-reduced-motion: reduce)').matches)) d.classList.add('reduce-motion');
+      } catch (e) {
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) d.classList.add('reduce-motion');
+      }
+    })();
+  </script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+
+  <!-- Escena: lienzo fijo detrás del contenido. Decorativo; toda la información está también en el texto. -->
+  <div class="stage" aria-hidden="true">
+    <canvas id="scene"></canvas>
+    <div class="stage__glow"></div>
+    <div class="stage__grain"></div>
+    <div class="stage__warp" id="warp-veil"></div>
+  </div>
+
+  <!-- Etiquetas del mapa estelar (visuales; el control accesible está en la lista de destinos) -->
+  <div class="map-labels" id="map-labels" aria-hidden="true"></div>
+
+  <!-- HUD de viaje -->
+  <div class="warp-hud" id="warp-hud" aria-hidden="true">
+    <p class="warp-hud__label" id="warp-mode">Salto en curso</p>
+    <p class="warp-hud__route"><span id="warp-from">—</span><span class="warp-hud__arrow">→</span><span id="warp-to">—</span></p>
+    <p class="warp-hud__dist"><span id="warp-dist">0</span> <span>años luz</span></p>
+    <div class="warp-hud__bar"><span id="warp-bar"></span></div>
+  </div>
+
+  <header class="nav" id="top">
+    <a class="nav__brand" href="#inicio" aria-label="ATLAS, volver al inicio">
+      <svg class="nav__mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/><ellipse cx="16" cy="16" rx="15" ry="5" fill="none" stroke="currentColor" stroke-width="1" transform="rotate(-18 16 16)" opacity=".6"/><circle cx="27.5" cy="12.4" r="1.6" fill="currentColor"/></svg>
+      <span>ATLAS</span>
+    </a>
+
+    <nav class="nav__links" id="nav-links" aria-label="Secciones">
+      <a href="#capas" data-nav="capas">Capas</a>
+      <a href="#explorador" data-nav="explorador">Explorador</a>
+      <a href="#mapa" data-nav="mapa">Mapa</a>
+      <a href="#comparar" data-nav="comparar">Comparar</a>
+      <a href="#transitos" data-nav="transitos">Tránsitos</a>
+      <a href="#proceso" data-nav="proceso">Proceso</a>
+    </nav>
+
+    <div class="nav__tools">
+      <button class="chip" type="button" id="motion-toggle" aria-pressed="false" title="Reduce las animaciones y desactiva el movimiento de cámara">
+        <span class="chip__dot" aria-hidden="true"></span><span class="chip__label">Reducir movimiento</span>
+      </button>
+      <button class="chip" type="button" id="render-toggle" aria-pressed="false" title="Cambia entre la vista 3D (WebGL) y la versión 2D ligera">
+        <span class="chip__label" id="render-label">Vista 2D</span>
+      </button>
+      <button class="nav__menu" type="button" id="menu-toggle" aria-expanded="false" aria-controls="nav-links">
+        <span class="visually-hidden">Abrir menú</span>
+        <span class="nav__menu-bar" aria-hidden="true"></span><span class="nav__menu-bar" aria-hidden="true"></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="contenido">
+    <!-- ─────────── PORTADA ─────────── -->
+    <section class="hero" id="inicio" data-scene="hero" aria-labelledby="hero-title">
+      <div class="hero__inner">
+        <p class="eyebrow reveal" style="--d:0">Observatorio de exoplanetas · Proyecto conceptual</p>
+        <h1 class="hero__title reveal" id="hero-title" style="--d:1">
+          <span class="hero__brand">ATLAS</span>
+          <span class="hero__line">Explore <em>beyond</em></span>
+          <span class="hero__line">the visible.</span>
+        </h1>
+        <p class="hero__lede reveal" style="--d:2">Tres mundos imaginados, observados capa a capa. Desplázate para acercarte a la atmósfera, la superficie y la órbita de cada planeta.</p>
+        <div class="hero__actions reveal" style="--d:3">
+          <a class="btn btn--primary" href="#explorador">Explorar planetas</a>
+          <a class="btn btn--ghost" href="#capas">Ver las capas <span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+
+      <aside class="readout reveal" style="--d:4" aria-label="Objetivo actual">
+        <dl>
+          <div><dt>Objetivo</dt><dd data-bind="name">Veyra-7c</dd></div>
+          <div><dt>Catálogo</dt><dd data-bind="designation">ATL-0412</dd></div>
+          <div><dt>Distancia</dt><dd data-bind="distanceShort">41,2 al</dd></div>
+          <div><dt>Estado</dt><dd><span class="pulse" aria-hidden="true"></span>Señal estable</dd></div>
+        </dl>
+        <p class="readout__note">Datos ficticios</p>
+      </aside>
+
+      <a class="scroll-cue" href="#capas"><span>Desplázate</span><span class="scroll-cue__line" aria-hidden="true"></span></a>
+    </section>
+
+    <!-- ─────────── CAPAS ─────────── -->
+    <section class="layers" id="capas" aria-labelledby="layers-title">
+      <header class="section-head layers__head" data-scene="atmosphere-in">
+        <p class="eyebrow"><span class="eyebrow__num">01</span> Anatomía de un mundo</p>
+        <h2 class="section-title" id="layers-title">Tres capas, <em>una lectura</em>.</h2>
+        <p class="section-lede">La cámara se acerca a <strong data-bind="name">Veyra-7c</strong>. Cada parada revela una capa del planeta y los datos que la describen.</p>
+      </header>
+
+      <ol class="layers__steps">
+        <li class="step" data-scene="atmosphere" data-step="1">
+          <article class="panel" aria-labelledby="step-atmo">
+            <p class="panel__index"><span>01</span> / 03 · Capa externa</p>
+            <h3 id="step-atmo">Atmósfera</h3>
+            <p>El halo luminoso del limbo es la luz de la estrella atravesando el gas. Su grosor y color delatan la composición.</p>
+            <dl class="kv">
+              <div><dt>Presión en superficie</dt><dd data-bind="pressureBar">1,4 bar</dd></div>
+            </dl>
+            <h4 class="panel__sub">Composición estimada</h4>
+            <ul class="bars" id="atmo-bars" aria-label="Composición atmosférica">
+              <li><span class="bars__label">N₂</span><span class="bars__track"><span class="bars__fill" style="--v:.71"></span></span><span class="bars__value">71 %</span></li>
+              <li><span class="bars__label">O₂</span><span class="bars__track"><span class="bars__fill" style="--v:.17"></span></span><span class="bars__value">17 %</span></li>
+              <li><span class="bars__label">H₂O</span><span class="bars__track"><span class="bars__fill" style="--v:.07"></span></span><span class="bars__value">7 %</span></li>
+              <li><span class="bars__label">CO₂</span><span class="bars__track"><span class="bars__fill" style="--v:.04"></span></span><span class="bars__value">4 %</span></li>
+              <li><span class="bars__label">Ar</span><span class="bars__track"><span class="bars__fill" style="--v:.01"></span></span><span class="bars__value">1 %</span></li>
+            </ul>
+          </article>
+        </li>
+
+        <li class="step" data-scene="surface" data-step="2">
+          <article class="panel" aria-labelledby="step-surface">
+            <p class="panel__index"><span>02</span> / 03 · Capa sólida</p>
+            <h3 id="step-surface">Superficie</h3>
+            <p>Retiramos nubes y halo. Las curvas de nivel superpuestas marcan el relieve: cuanto más juntas, más pronunciada la pendiente.</p>
+            <dl class="kv">
+              <div><dt>Cobertura oceánica</dt><dd data-bind="oceanPct">68 %</dd></div>
+              <div><dt>Relieve máximo</dt><dd data-bind="reliefKm">9,2 km</dd></div>
+              <div><dt>Albedo</dt><dd data-bind="albedo">0,31</dd></div>
+              <div><dt>Rasgo principal</dt><dd data-bind="mainFeature">Cadenas volcánicas submarinas</dd></div>
+            </dl>
+            <p class="panel__legend"><span class="legend-line" aria-hidden="true"></span> Curvas de nivel simuladas</p>
+          </article>
+        </li>
+
+        <li class="step" data-scene="orbit" data-step="3">
+          <article class="panel" aria-labelledby="step-orbit">
+            <p class="panel__index"><span>03</span> / 03 · Contexto</p>
+            <h3 id="step-orbit">Datos orbitales</h3>
+            <p>La cámara se aleja hasta ver la trayectoria completa alrededor de su estrella. La excentricidad deforma la elipse; la luz llega siempre desde el foco.</p>
+            <dl class="kv">
+              <div><dt>Estrella</dt><dd data-bind="star">Enana naranja · K2V</dd></div>
+              <div><dt>Periodo</dt><dd data-bind="periodDays">214 días</dd></div>
+              <div><dt>Semieje mayor</dt><dd data-bind="axisAu">0,71 UA</dd></div>
+              <div><dt>Excentricidad</dt><dd data-bind="eccentricity">0,04</dd></div>
+            </dl>
+            <p class="panel__legend"><span class="legend-dash" aria-hidden="true"></span> Trayectoria · escala no real</p>
+          </article>
+        </li>
+      </ol>
+    </section>
+
+    <!-- ─────────── EXPLORADOR ─────────── -->
+    <section class="explorer" id="explorador" data-scene="explorer" aria-labelledby="explorer-title">
+      <header class="section-head">
+        <p class="eyebrow"><span class="eyebrow__num">02</span> Explorador</p>
+        <h2 class="section-title" id="explorer-title">Elige un <em>mundo</em>.</h2>
+      </header>
+
+      <div class="explorer__grid">
+        <div class="explorer__stage" id="explorer-stage">
+          <p class="explorer__hint" id="drag-hint"><span aria-hidden="true">⟲</span> Arrastra para girar el planeta</p>
+          <div class="explorer__arrows">
+            <button class="icon-btn" type="button" id="prev-planet" aria-label="Planeta anterior">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+            </button>
+            <span class="explorer__count" aria-hidden="true"><span id="planet-index">1</span> / 3</span>
+            <button class="icon-btn" type="button" id="next-planet" aria-label="Planeta siguiente">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="explorer__side">
+          <div class="tabs" role="tablist" aria-label="Exoplanetas del catálogo" id="planet-tabs">
+            <button class="tab" role="tab" type="button" id="tab-veyra" aria-controls="planet-card" aria-selected="true" tabindex="0" data-planet="veyra">
+              <span class="tab__swatch" style="--c:#5fd8f0" aria-hidden="true"></span>Veyra-7c
+            </button>
+            <button class="tab" role="tab" type="button" id="tab-orun" aria-controls="planet-card" aria-selected="false" tabindex="-1" data-planet="orun">
+              <span class="tab__swatch" style="--c:#f0a878" aria-hidden="true"></span>Orun-4b
+            </button>
+            <button class="tab" role="tab" type="button" id="tab-selk" aria-controls="planet-card" aria-selected="false" tabindex="-1" data-planet="selk">
+              <span class="tab__swatch" style="--c:#a98bff" aria-hidden="true"></span>Selk-11d
+            </button>
+          </div>
+
+          <article class="card" id="planet-card" role="tabpanel" aria-labelledby="tab-veyra" tabindex="0">
+            <div class="card__head">
+              <div>
+                <p class="card__kind" data-bind="kind">Mundo oceánico templado</p>
+                <h3 class="card__name" data-bind="name">Veyra-7c</h3>
+              </div>
+              <span class="badge" title="Todos los valores son inventados">Datos ficticios</span>
+            </div>
+            <p class="card__blurb" data-bind="blurb">Océanos someros y archipiélagos volcánicos bajo una atmósfera rica en nitrógeno. El candidato más prometedor del catálogo.</p>
+
+            <dl class="stats">
+              <div class="stat">
+                <dt>Distancia</dt>
+                <dd><span class="stat__num" data-count="distanceLy">41,2</span><span class="stat__unit">años luz</span></dd>
+              </div>
+              <div class="stat">
+                <dt>Temperatura</dt>
+                <dd><span class="stat__num" data-count="tempK">288</span><span class="stat__unit">K · <span data-bind="tempC">15</span> °C</span></dd>
+              </div>
+              <div class="stat">
+                <dt>Gravedad</dt>
+                <dd><span class="stat__num" data-count="gravityG">1,12</span><span class="stat__unit">g terrestre</span></dd>
+              </div>
+              <div class="stat stat--water">
+                <dt>Prob. estimada de agua</dt>
+                <dd><span class="stat__num" data-count="waterPct">78</span><span class="stat__unit">%</span></dd>
+                <div class="meter" role="meter" aria-label="Probabilidad estimada de agua" aria-valuemin="0" aria-valuemax="100" aria-valuenow="78" id="water-meter"><span class="meter__fill" style="--v:.78"></span></div>
+              </div>
+            </dl>
+
+            <p class="card__foot"><span data-bind="designation">ATL-0412</span> · <span data-bind="star">Enana naranja · K2V</span></p>
+          </article>
+          <p class="visually-hidden" aria-live="polite" id="planet-live"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─────────── MAPA ESTELAR ─────────── -->
+    <section class="map" id="mapa" data-scene="map" aria-labelledby="map-title">
+      <div class="map__grid">
+        <div class="map__side">
+          <header class="section-head">
+            <p class="eyebrow"><span class="eyebrow__num">03</span> Mapa estelar</p>
+            <h2 class="section-title" id="map-title">Viajar entre <em>estrellas</em>.</h2>
+            <p class="section-lede">La Tierra en el centro y los tres sistemas a su distancia de catálogo. Elige un destino: la ruta se traza sobre el mapa y el viaje dura más cuanto más lejos está.</p>
+          </header>
+          <div class="panel map__panel">
+            <p class="panel__index">Ubicación actual</p>
+            <p class="map__here"><span data-bind="name">Veyra-7c</span> <span class="map__here-dist">· <span data-bind="distanceShort">41,2 al</span> de la Tierra</span></p>
+            <h3 class="panel__sub">Destinos</h3>
+            <ul class="map__list" id="map-list">
+              <li><button class="dest" type="button" data-dest="veyra"><span class="tab__swatch" style="--c:#ffe6cc" aria-hidden="true"></span><span class="dest__name">Veyra-7c</span><span class="dest__dist">41,2 al</span></button></li>
+              <li><button class="dest" type="button" data-dest="orun"><span class="tab__swatch" style="--c:#fff3e2" aria-hidden="true"></span><span class="dest__name">Orun-4b</span><span class="dest__dist">112,6 al</span></button></li>
+              <li><button class="dest" type="button" data-dest="selk"><span class="tab__swatch" style="--c:#ffcfa6" aria-hidden="true"></span><span class="dest__name">Selk-11d</span><span class="dest__dist">268,4 al</span></button></li>
+            </ul>
+            <p class="map__note">Anillos a 50, 100, 200 y 300 años luz. Las direcciones en el cielo son ficticias; las distancias, las del catálogo.</p>
+          </div>
+        </div>
+        <div class="map__stage" id="map-stage">
+          <p class="explorer__hint" id="map-hint"><span aria-hidden="true">⟲</span> Arrastra para girar el mapa</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─────────── COMPARAR ─────────── -->
+    <section class="compare" id="comparar" data-scene="compare" aria-labelledby="compare-title">
+      <header class="section-head">
+        <p class="eyebrow"><span class="eyebrow__num">04</span> Comparación</p>
+        <h2 class="section-title" id="compare-title">Cara a <em>cara</em>.</h2>
+        <p class="section-lede">Selecciona dos planetas. Las barras usan la misma escala fija para cada métrica, así que las longitudes son comparables entre cualquier pareja.</p>
+      </header>
+
+      <div class="compare__panel">
+        <div class="compare__controls">
+          <label class="field field--a">
+            <span class="field__label"><span class="key key--a" aria-hidden="true"></span>Planeta A</span>
+            <select id="compare-a">
+              <option value="veyra" selected>Veyra-7c</option>
+              <option value="orun">Orun-4b</option>
+              <option value="selk">Selk-11d</option>
+            </select>
+          </label>
+          <button class="icon-btn icon-btn--swap" type="button" id="compare-swap" aria-label="Intercambiar planeta A y planeta B">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h12l-3-3M17 17H5l3 3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+          </button>
+          <label class="field field--b">
+            <span class="field__label"><span class="key key--b" aria-hidden="true"></span>Planeta B</span>
+            <select id="compare-b">
+              <option value="veyra">Veyra-7c</option>
+              <option value="orun">Orun-4b</option>
+              <option value="selk" selected>Selk-11d</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="compare__body">
+          <figure class="sizes" aria-labelledby="sizes-cap">
+            <svg viewBox="0 0 320 220" id="sizes-svg" role="img" aria-labelledby="sizes-cap">
+              <line x1="10" y1="200" x2="310" y2="200" class="sizes__base"/>
+              <circle id="size-a" class="sizes__a" cx="90" cy="180" r="20"/>
+              <circle id="size-b" class="sizes__b" cx="230" cy="120" r="80"/>
+              <text id="size-a-label" class="sizes__label" x="90" y="215" text-anchor="middle">Veyra-7c</text>
+              <text id="size-b-label" class="sizes__label" x="230" y="215" text-anchor="middle">Selk-11d</text>
+            </svg>
+            <figcaption id="sizes-cap">Tamaño relativo a escala (radio). <span id="size-summary">Selk-11d es 3,6 veces más grande que Veyra-7c.</span></figcaption>
+          </figure>
+
+          <div class="metrics">
+            <ul class="legend" aria-label="Leyenda">
+              <li><span class="key key--a" aria-hidden="true"></span><span id="legend-a">Veyra-7c</span></li>
+              <li><span class="key key--b" aria-hidden="true"></span><span id="legend-b">Selk-11d</span></li>
+              <li class="legend__note">Datos ficticios</li>
+            </ul>
+            <table class="metrics__table" id="metrics-table">
+              <caption class="visually-hidden">Comparación de métricas entre el planeta A y el planeta B</caption>
+              <thead class="visually-hidden">
+                <tr><th scope="col">Métrica</th><th scope="col">Valores del planeta A y del planeta B</th></tr>
+              </thead>
+              <tbody id="metrics-body"><!-- generado por JS; ver js/compare.js --></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─────────── LABORATORIO DE TRÁNSITOS ─────────── -->
+    <section class="lab" id="transitos" data-scene="lab" aria-labelledby="lab-title">
+      <header class="section-head">
+        <p class="eyebrow"><span class="eyebrow__num">05</span> Laboratorio de tránsitos</p>
+        <h2 class="section-title" id="lab-title">Así se <em>descubren</em>.</h2>
+        <p class="section-lede">Cuando un planeta pasa por delante de su estrella, el brillo cae una fracción diminuta. Ajusta el planeta y el telescopio y observa cómo se forma la curva de luz: cada tránsito que se apila reduce el ruido.</p>
+      </header>
+
+      <div class="lab__panel">
+        <div class="lab__views">
+          <figure class="lab__star">
+            <canvas id="lab-star" role="img" aria-label="La estrella vista de frente, con el planeta cruzando su disco a lo largo de la línea discontinua."></canvas>
+            <figcaption>Estrella vista de frente, con oscurecimiento del limbo</figcaption>
+          </figure>
+          <figure class="lab__curve">
+            <ul class="legend lab__legend" aria-label="Leyenda">
+              <li><span class="lkey lkey--dots" aria-hidden="true"></span>Observaciones</li>
+              <li><span class="lkey lkey--mean" aria-hidden="true"></span>Media de tránsitos apilados</li>
+              <li class="lab__legend-model"><span class="lkey lkey--model" aria-hidden="true"></span>Modelo</li>
+            </ul>
+            <canvas id="lab-curve" role="img" aria-labelledby="lab-curve-cap"></canvas>
+            <figcaption id="lab-curve-cap">Curva de luz: variación del brillo en partes por millón frente a horas desde el centro del tránsito. <span id="lab-summary" aria-live="polite"></span></figcaption>
+          </figure>
+        </div>
+
+        <div class="lab__controls">
+          <div class="lab__row">
+            <div class="lab__presets" role="group" aria-label="Cargar parámetros de un planeta del catálogo">
+              <button class="seg" type="button" data-preset="veyra" aria-pressed="true">Veyra-7c</button>
+              <button class="seg" type="button" data-preset="orun" aria-pressed="false">Orun-4b</button>
+              <button class="seg" type="button" data-preset="selk" aria-pressed="false">Selk-11d</button>
+            </div>
+            <div class="lab__actions">
+              <button class="btn btn--primary lab-play" type="button" id="lab-play" aria-pressed="true"><span class="lab-play__label">Pausar</span></button>
+              <button class="btn btn--ghost" type="button" id="lab-reset">Borrar datos</button>
+            </div>
+          </div>
+
+          <div class="lab__params" id="lab-params">
+            <label class="range"><span class="range__top"><span>Tamaño relativo R<sub>p</sub>/R★</span><output id="lab-k-out" for="lab-k">0,013</output></span>
+              <input type="range" id="lab-k" min="0.005" max="0.2" step="0.001" value="0.013"></label>
+            <label class="range"><span class="range__top"><span>Parámetro de impacto <i>b</i></span><output id="lab-b-out" for="lab-b">0,30</output></span>
+              <input type="range" id="lab-b" min="0" max="1.3" step="0.01" value="0.3"></label>
+            <label class="range"><span class="range__top"><span>Ruido del telescopio</span><output id="lab-noise-out" for="lab-noise">120 ppm</output></span>
+              <input type="range" id="lab-noise" min="10" max="2000" step="10" value="120"></label>
+            <label class="range"><span class="range__top"><span>Tiempo</span><span class="range__hint">arrastra para recorrer el tránsito</span></span>
+              <input type="range" id="lab-time" min="-100" max="100" step="1" value="-100"></label>
+          </div>
+
+          <dl class="lab__readouts">
+            <div><dt>Profundidad</dt><dd id="lab-depth">—</dd></div>
+            <div><dt>Duración</dt><dd id="lab-dur">—</dd></div>
+            <div><dt>Tránsitos apilados</dt><dd id="lab-count">0</dd></div>
+            <div><dt>Señal/ruido</dt><dd id="lab-snr">—</dd></div>
+          </dl>
+          <p class="lab-status" id="lab-status" role="status">Observando…</p>
+          <p class="lab__need" id="lab-need"></p>
+
+          <div class="lab__challenge">
+            <button class="btn btn--ghost" type="button" id="lab-challenge">Modo reto: ¿qué planeta es?</button>
+            <div class="lab__quiz" id="lab-quiz" hidden>
+              <p class="lab__quiz-q">Curva misteriosa con parámetros ocultos. Observa unos tránsitos y elige el planeta:</p>
+              <div class="lab__answers">
+                <button class="seg" type="button" data-answer="veyra">Veyra-7c</button>
+                <button class="seg" type="button" data-answer="orun">Orun-4b</button>
+                <button class="seg" type="button" data-answer="selk">Selk-11d</button>
+              </div>
+              <p class="lab__feedback" id="lab-feedback" aria-live="polite"></p>
+              <div class="lab__quiz-actions">
+                <button class="btn btn--ghost" type="button" id="lab-next" hidden>Otro reto</button>
+                <button class="btn btn--ghost" type="button" id="lab-exit">Salir del reto</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="lab__foot">Modelo simplificado: órbita circular, oscurecimiento del limbo cuadrático y ruido blanco. Datos ficticios.</p>
+    </section>
+
+    <!-- ─────────── PROCESO ─────────── -->
+    <section class="process" id="proceso" data-scene="process" aria-labelledby="process-title">
+      <header class="section-head">
+        <p class="eyebrow"><span class="eyebrow__num">06</span> Making of</p>
+        <h2 class="section-title" id="process-title">Cómo se creó <em>esta experiencia</em>.</h2>
+        <p class="section-lede">ATLAS es un proyecto conceptual de portfolio de <strong>AAAIServices</strong>. No hay cliente, agencia espacial ni institución científica detrás: los planetas y sus datos son inventados para demostrar un proceso de trabajo completo.</p>
+      </header>
+
+      <ol class="process__grid">
+        <li class="pcard">
+          <p class="pcard__num">A</p>
+          <h3>Diseño</h3>
+          <p>Dirección de arte de observatorio contemporáneo: negro azulado, blancos suaves y un único acento que cambia con cada planeta. Titulares editoriales en serif frente a etiquetas de datos en monoespaciada, para separar narrativa y medición.</p>
+        </li>
+        <li class="pcard">
+          <p class="pcard__num">B</p>
+          <h3>Desarrollo</h3>
+          <p>HTML semántico que funciona sin JavaScript, CSS moderno y módulos ES sin framework ni paso de compilación. La narrativa de scroll interpola una cámara entre fotogramas clave ligados a cada sección.</p>
+        </li>
+        <li class="pcard">
+          <p class="pcard__num">C</p>
+          <h3>3D</h3>
+          <p>Un único shader procedural genera océanos, desiertos o bandas gaseosas a partir de ruido 3D: sin texturas que descargar. Atmósfera por dispersión a lo largo del rayo, nubes con sombras, anillos, un mapa estelar navegable y un salto hiperespacial cuya duración depende de la distancia real entre sistemas.</p>
+        </li>
+        <li class="pcard">
+          <p class="pcard__num">D</p>
+          <h3>Visualización</h3>
+          <p>Escalas fijas por métrica, paleta validada para daltonismo y valores siempre en texto. El laboratorio simula tránsitos con oscurecimiento del limbo y apila observaciones ruidosas en tiempo real.</p>
+        </li>
+      </ol>
+
+      <div class="process__tech">
+        <h3 class="process__subtitle">Rendimiento y accesibilidad</h3>
+        <ul class="checklist">
+          <li>Todo se sirve desde el propio dominio: Three.js, tipografías y código. Sin analítica, cookies ni rastreadores.</li>
+          <li>La resolución del render se adapta en tiempo real; si el equipo no llega, ATLAS pasa automáticamente a la vista 2D.</li>
+          <li>Sin WebGL o con pocos recursos se muestra un planeta 2D dibujado en canvas con el mismo contenido e interacción.</li>
+          <li>La animación se pausa cuando la pestaña o el lienzo no son visibles.</li>
+          <li>«Reducir movimiento» respeta la preferencia del sistema y puede activarse a mano.</li>
+          <li>Navegación completa por teclado, foco visible y contraste AA en todos los textos.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p class="footer__brand">ATLAS <span>— Explore beyond the visible</span></p>
+    <p>Proyecto conceptual de portfolio de AAAIServices. Planetas, cifras y nombres ficticios. Tipografías Instrument Serif, Inter y JetBrains Mono (OFL). Render 3D con Three.js (MIT).</p>
+    <a class="footer__top" href="#inicio">Volver arriba <span aria-hidden="true">↑</span></a>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
