@@ -16,6 +16,12 @@ Abre http://localhost:5173. No hay paso de compilación.
 
 La web se publica con GitHub Pages en https://aaaiservices.github.io/ATLAS-Exoplanet-Observatory/. Los recursos usan rutas relativas para funcionar bajo el prefijo del repositorio. Para actualizarla, sube los cambios a la rama `main`; GitHub Pages sirve la raíz de esa rama.
 
+## Derechos de uso
+
+© 2026 AAAIServices. Todos los derechos reservados sobre el diseño, el contenido y el código original de ATLAS. Este repositorio público se ofrece para ver el proyecto; no concede permiso para copiarlo, redistribuirlo, adaptarlo ni publicarlo como propio. Para solicitar autorización, contacta con AAAIServices.
+
+Los componentes de terceros conservan sus propias licencias: Three.js (MIT) y las tipografías Instrument Serif, Inter y JetBrains Mono (OFL).
+
 ## Estructura
 
 | Archivo | Qué hace |
